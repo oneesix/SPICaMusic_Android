@@ -5,11 +5,19 @@ import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
 
-/** One tempo guess for a song: the BPM, how sure the analysis was, and the beat times for that BPM. */
+/**
+ * One tempo guess for a song: the BPM, how sure the analysis was, and the beat times for that BPM.
+ *
+ * When the export found a perfectly regular grid on the drum hits ([regularGrid]), [beats] are the beats of
+ * that grid and [period] is its exact beat length. Otherwise [beats] are the tracked beats and
+ * [period] is 60 / [bpm].
+ */
 class TempoOption(
     val bpm: Double,
     val strength: Double,
     val beats: DoubleArray,
+    val period: Double,
+    val regularGrid: Boolean,
 )
 
 /**
@@ -31,6 +39,7 @@ class StemSongData(
         fun load(song: MixingSong): StemSongData? =
             try {
                 val json = JSONObject(File(song.folder, "song.json").readText(Charsets.UTF_8))
+                val durationMs = json.getLong("durationMs")
                 val files = json.getJSONObject("stems").getJSONObject("files")
                 val stems = HashMap<String, File>()
                 for (name in STEM_NAMES) stems[name] = File(song.folder, files.getString(name))
@@ -39,7 +48,18 @@ class StemSongData(
                 val candidates = json.getJSONObject("tempo").getJSONArray("candidates")
                 for (i in 0 until candidates.length()) {
                     val o = candidates.getJSONObject(i)
-                    tempo.add(TempoOption(o.getDouble("bpm"), o.getDouble("strength"), doubles(o.getJSONArray("beats"))))
+                    val bpm = o.getDouble("bpm")
+                    val tracked = doubles(o.getJSONArray("beats"))
+                    val grid = o.optJSONObject("grid")
+                    if (grid != null && grid.optBoolean("regular", false)) {
+                        val period = grid.getDouble("periodSec")
+                        val offset = grid.getDouble("offsetSec")
+                        val count = ((durationMs / 1000.0 - offset) / period).toInt() + 1
+                        val beats = DoubleArray(count) { offset + period * it }
+                        tempo.add(TempoOption(bpm, o.getDouble("strength"), beats, period, true))
+                    } else {
+                        tempo.add(TempoOption(bpm, o.getDouble("strength"), tracked, 60.0 / bpm, false))
+                    }
                 }
 
                 val phrases = ArrayList<DoubleArray>()
@@ -56,7 +76,7 @@ class StemSongData(
                     if (loudness == null || loudness.isNull("integratedLufs")) null else loudness.getDouble("integratedLufs")
 
                 StemSongData(
-                    durationSec = json.getLong("durationMs") / 1000.0,
+                    durationSec = durationMs / 1000.0,
                     lufs = lufs,
                     tempo = tempo,
                     cues = doubles(json.getJSONObject("cues").getJSONArray("candidates")),

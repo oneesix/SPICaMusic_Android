@@ -34,8 +34,10 @@ object StemAudio {
     private const val FRAME = 2048
     private const val HOP = FRAME / 2
     private const val DECIM = 4
-    private const val SEARCH = 512 // +/- samples around the planned position (about 11 ms)
+    private const val SEARCH = 192 // +/- samples around the planned position (about 4 ms)
     private const val PULL = 0.15
+    private const val PASSES = 3
+    private const val SMOOTH_HALF_WINDOW = 10 // frames (about 0.25 s) on each side
 
     // ───────────────────────── Decoding ─────────────────────────
 
@@ -215,6 +217,33 @@ object StemAudio {
      * @param planned planned source position (samples) for the frame that starts at output sample `k * HOP - HOP`
      */
     fun frameStarts(
+        guide: FloatArray,
+        srcLength: Int,
+        frames: Int,
+        planned: (Int) -> Int,
+    ): IntArray {
+        val plan = DoubleArray(frames) { planned(it).toDouble() }
+        val shift = DoubleArray(frames)
+        var starts = IntArray(frames)
+        // The search tends to land a few milliseconds early or late of the plan (the sign depends on the
+        // stretch direction). Each pass moves the plan by the average miss of the pass before, so the
+        // beats end up on the grid.
+        repeat(PASSES) {
+            val maxStart = srcLength - FRAME
+            starts = searchPass(guide, srcLength, frames) { k -> (plan[k] + shift[k]).roundToInt().coerceIn(0, maxStart) }
+            val miss = DoubleArray(frames) { starts[it] - plan[it] }
+            for (k in 0 until frames) {
+                val from = max(0, k - SMOOTH_HALF_WINDOW)
+                val to = min(frames - 1, k + SMOOTH_HALF_WINDOW)
+                var sum = 0.0
+                for (i in from..to) sum += miss[i]
+                shift[k] -= sum / (to - from + 1)
+            }
+        }
+        return starts
+    }
+
+    private fun searchPass(
         guide: FloatArray,
         srcLength: Int,
         frames: Int,

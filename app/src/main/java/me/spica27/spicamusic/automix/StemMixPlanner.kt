@@ -164,8 +164,8 @@ object StemMixPlanner {
         return MixPlan(
             fromMediaId = fromMediaId,
             toMediaId = toMediaId,
-            bpmA = tempoA.bpm,
-            bpmB = tempoB.bpm,
+            bpmA = 60.0 / tempoA.period,
+            bpmB = 60.0 / tempoB.period,
             blendBeats = n,
             startA = startA,
             cueA = cueA,
@@ -210,7 +210,7 @@ object StemMixPlanner {
     ): CuePick? {
         val beats = tempo.beats
         if (beats.isEmpty()) return null
-        val period = 60.0 / tempo.bpm
+        val period = tempo.period
 
         // The part of the song where a cue is accepted.
         val low: Double
