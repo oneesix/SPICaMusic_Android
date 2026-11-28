@@ -1418,4 +1418,7 @@
   <string name="amx_library_count">%1$d songs with mixing data, %2$d ready to mix</string>
   <string name="amx_library_allow">Allow access</string>
   <string name="amx_library_refresh">Refresh</string>
+  <string name="automix_import_stems_summary">%1$d songs with mixing data imported</string>
+  <string name="automix_import_stems_note">Saved in Music/mixing.</string>
+  <string name="automix_fail_no_storage_access">To import stems, the app needs “All files access”. Open AutoMix settings in the lyrics menu, tap “Allow access”, then import again.</string>
 </resources>

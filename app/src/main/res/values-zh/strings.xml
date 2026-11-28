@@ -1418,4 +1418,7 @@
   <string name="amx_library_count">%1$d 首歌曲有混音数据，%2$d 首可混音</string>
   <string name="amx_library_allow">允许访问</string>
   <string name="amx_library_refresh">刷新</string>
+  <string name="automix_import_stems_summary">已导入 %1$d 首带混音数据的歌曲</string>
+  <string name="automix_import_stems_note">已保存到 Music/mixing。</string>
+  <string name="automix_fail_no_storage_access">导入分轨需要“所有文件访问权限”。请在歌词菜单中打开 AutoMix 设置，点按“允许访问”，然后重新导入。</string>
 </resources>

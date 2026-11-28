@@ -37,7 +37,7 @@ import kotlin.math.abs
 enum class AutoMixSkipReason { SongNotFound, ClipMissing }
 
 /** Why a whole export/import failed. */
-enum class AutoMixFailReason { EmptyPlaylist, InvalidZip, Generic }
+enum class AutoMixFailReason { EmptyPlaylist, InvalidZip, Generic, NoStorageAccess }
 
 data class AutoMixImportLine(
     val ok: Boolean,
@@ -65,6 +65,8 @@ sealed interface AutoMixTransferState {
         val importedCount: Int,
         val skippedCount: Int,
         val lines: List<AutoMixImportLine>,
+        /** true when the zip was a stems package (copied to Music/mixing), not transition clips. */
+        val stems: Boolean = false,
     ) : AutoMixTransferState
 
     data class Failed(
@@ -273,12 +275,23 @@ object AutoMixTransfer {
                 try {
                     var manifestText: String? = null
                     val extracted = mutableMapOf<String, File>()
+                    // A stems package (made by the Colab "stems for the phone" cells) holds a "mixing" folder.
+                    val canWriteMixing = MixingLibrary.hasAllFilesAccess()
+                    var mixingBlocked = false
+                    val mixingSongs = linkedSetOf<String>()
                     val stream = app.contentResolver.openInputStream(zipUri) ?: error("Could not open the file")
                     ZipInputStream(stream.buffered()).use { zin ->
                         var entry = zin.nextEntry
                         while (entry != null) {
                             ensureActive()
-                            if (!entry.isDirectory) {
+                            val mixingPath = if (entry.isDirectory) null else mixingRelativePath(entry.name)
+                            if (mixingPath != null) {
+                                if (!canWriteMixing) {
+                                    mixingBlocked = true
+                                } else if (extractMixingEntry(zin, mixingPath) && mixingPath.endsWith("/song.json")) {
+                                    mixingSongs += mixingPath.removeSuffix("/song.json")
+                                }
+                            } else if (!entry.isDirectory) {
                                 // Keep only the last path segment so an entry can never escape the folder.
                                 val name = File(entry.name).name
                                 if (name.equals("automix.json", ignoreCase = true)) {
@@ -292,6 +305,22 @@ object AutoMixTransfer {
                             zin.closeEntry()
                             entry = zin.nextEntry
                         }
+                    }
+
+                    if (mixingBlocked) {
+                        _state.value = AutoMixTransferState.Failed(AutoMixFailReason.NoStorageAccess)
+                        return@launch
+                    }
+                    if (mixingSongs.isNotEmpty()) {
+                        MixingLibrary.refresh()
+                        _state.value =
+                            AutoMixTransferState.ImportDone(
+                                importedCount = mixingSongs.size,
+                                skippedCount = 0,
+                                lines = mixingSongs.map { AutoMixImportLine(true, it.replace("/", " / ")) },
+                                stems = true,
+                            )
+                        return@launch
                     }
 
                     val text = manifestText
@@ -375,6 +404,31 @@ object AutoMixTransfer {
                     staging.deleteRecursively()
                 }
             }
+    }
+
+    /** "Artist/Album/Song/drums.opus" for a zip entry inside a "mixing" folder, otherwise null. */
+    private fun mixingRelativePath(entryName: String): String? {
+        val parts = entryName.replace('\\', '/').split('/').filter { it.isNotEmpty() }
+        val at = parts.indexOfFirst { it.equals("mixing", ignoreCase = true) }
+        if (at < 0 || at == parts.lastIndex) return null
+        val rest = parts.subList(at + 1, parts.size)
+        if (rest.any { it == ".." || it == "." }) return null
+        return rest.joinToString("/")
+    }
+
+    /** Copy one zip entry to Music/mixing/<relative>. Entries that would leave that folder are skipped. */
+    private fun extractMixingEntry(
+        zin: ZipInputStream,
+        relative: String,
+    ): Boolean {
+        val root = MixingLibrary.rootDir()
+        val target = File(root, relative)
+        if (!target.canonicalPath.startsWith(root.canonicalPath + File.separator)) return false
+        target.parentFile?.mkdirs()
+        val part = File(target.parentFile, target.name + ".part")
+        part.outputStream().use { zin.copyTo(it, 64 * 1024) }
+        if (target.exists()) target.delete()
+        return part.renameTo(target)
     }
 
     /**

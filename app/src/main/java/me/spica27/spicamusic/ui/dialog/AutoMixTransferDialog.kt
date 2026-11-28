@@ -126,7 +126,12 @@ fun AutoMixTransferDialogContent() {
                 is AutoMixTransferState.ImportDone -> {
                     DialogTitle(stringResource(R.string.automix_importing_title))
                     Text(
-                        text = stringResource(R.string.automix_import_summary, s.importedCount, s.skippedCount),
+                        text =
+                            if (s.stems) {
+                                stringResource(R.string.automix_import_stems_summary, s.importedCount)
+                            } else {
+                                stringResource(R.string.automix_import_summary, s.importedCount, s.skippedCount)
+                            },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -156,7 +161,10 @@ fun AutoMixTransferDialogContent() {
                         }
                     }
                     Text(
-                        text = stringResource(R.string.automix_import_storage_note),
+                        text =
+                            stringResource(
+                                if (s.stems) R.string.automix_import_stems_note else R.string.automix_import_storage_note,
+                            ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -171,6 +179,7 @@ fun AutoMixTransferDialogContent() {
                                 AutoMixFailReason.EmptyPlaylist -> stringResource(R.string.automix_fail_empty)
                                 AutoMixFailReason.InvalidZip -> stringResource(R.string.automix_fail_invalid_zip)
                                 AutoMixFailReason.Generic -> stringResource(R.string.automix_fail_generic, s.detail)
+                                AutoMixFailReason.NoStorageAccess -> stringResource(R.string.automix_fail_no_storage_access)
                             },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

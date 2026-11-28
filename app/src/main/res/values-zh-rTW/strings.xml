@@ -1417,4 +1417,7 @@
   <string name="amx_library_count">%1$d 首歌曲有混音資料，%2$d 首可混音</string>
   <string name="amx_library_allow">允許存取</string>
   <string name="amx_library_refresh">重新整理</string>
+  <string name="automix_import_stems_summary">已匯入 %1$d 首帶混音資料的歌曲</string>
+  <string name="automix_import_stems_note">已儲存到 Music/mixing。</string>
+  <string name="automix_fail_no_storage_access">匯入分軌需要「所有檔案存取權限」。請在歌詞選單中開啟 AutoMix 設定，點選「允許存取」，然後重新匯入。</string>
 </resources>
