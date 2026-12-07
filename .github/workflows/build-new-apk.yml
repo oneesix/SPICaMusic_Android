@@ -1,5 +1,14 @@
 name: Build new APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Package ID"
+        type: choice
+        default: same
+        options:
+          - same
+          - different
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,8 +30,13 @@ jobs:
           rustup toolchain install 1.90.0 --profile minimal --target aarch64-linux-android
           rustup default 1.90.0
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.package }}" = "different" ]; then
+            EXTRA="-PAPP_ID_SUFFIX=.test"
+          fi
+          gradle :app:assembleDebug $EXTRA --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: debug-apk
+          name: debug-apk-${{ inputs.package }}
           path: app/build/outputs/apk/debug/*.apk
